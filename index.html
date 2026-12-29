@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none';">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Cloud vs Home NAS | Zero Myth Lab</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --base:#10161b; --panel:#151e25; --edge:#2c3b44; --ink:#edf4f4; --muted:#adbec4;
+    --coral:#ff8985; --mint:#79e4b9; --amber:#ffd086;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+    font:16px/1.5 system-ui,sans-serif;
+  }
+  *,*::before,*::after { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:var(--base); }
+  h1,h2,p,figure,dl,dd { margin:0; }
+  .wrap { width:min(1160px,calc(100% - 32px)); margin:auto; }
+  header { position:sticky; top:0; z-index:2; background:#11191f; border-bottom:1px solid var(--edge); }
+  header .wrap { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.35rem 1rem; padding:.82rem 0; }
+  .brand { font-weight:780; letter-spacing:-.02em; }
+  .brand::before { content:""; display:inline-block; width:.66rem; height:.66rem; margin-right:.6rem; background:var(--mint); transform:rotate(45deg); }
+  .monitor { color:var(--mint); font: .76rem/1.4 var(--mono); }
+  main { padding:clamp(1.65rem,4vw,3.4rem) 0 3rem; }
+  h1 { font-size:clamp(2.15rem,5vw,4.3rem); line-height:.99; letter-spacing:-.055em; max-width:15ch; }
+  h2 { font-size:1.24rem; letter-spacing:-.02em; }
+  .intro { margin:.9rem 0 1.55rem; color:var(--muted); }
+  .panel { background:var(--panel); border:1px solid var(--edge); border-radius:14px; }
+  .layout { display:grid; grid-template-columns:minmax(240px, 282px) minmax(0, 1fr); gap:1rem; align-items:start; }
+  .controls,.chart,.stress,.method { padding:clamp(1rem,2.2vw,1.55rem); }
+  .controls { display:grid; gap:.9rem; }
+  label { display:block; font-size:.92rem; font-weight:650; }
+  label + input, label + select { margin-top:.28rem; }
+  input,select,button { font:inherit; }
+  input[type=number],select,button { min-height:42px; padding:.4rem .65rem; border:1px solid var(--edge); border-radius:7px; color:var(--ink); background:var(--base); }
+  input[type=number],select { width:100%; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--mint); margin:.8rem 0 .4rem; }
+  button { cursor:pointer; }
+  button:hover:not(:disabled),select:hover { border-color:var(--mint); }
+  button:disabled { opacity:.45; cursor:default; }
+  :focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
+  .chips { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.45rem; }
+  .chips button { min-height:34px; padding:.24rem .49rem; color:var(--muted); font: .75rem/1.1 var(--mono); }
+  .chips button[aria-pressed=true] { color:var(--mint); border-color:var(--mint); }
+  .muted,.method p { color:var(--muted); }
+  .muted,.warning { font-size:.84rem; }
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem; margin-bottom:1rem; }
+  .stats > div { border-left:2px solid var(--edge); padding-left:.72rem; min-width:0; }
+  .stats dt { font-size:.8rem; color:var(--muted); }
+  .stats dd { font-size:clamp(1.05rem,2.65vw,2.04rem); line-height:1.2; font-weight:760; letter-spacing:-.045em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .cloud { color:var(--coral); }
+  .nas { color:var(--mint); }
+  .warning { color:var(--amber); margin-top:.5rem; }
+  #cost-chart { display:block; width:100%; height:auto; overflow:visible; }
+  #cost-chart text { fill:var(--muted); font:12px var(--mono); }
+  #cost-chart .axis { stroke:var(--edge); }
+  #cost-chart .cliff-pin { stroke:var(--coral); }
+  #cost-chart .break-pin { stroke:var(--mint); }
+  #cost-chart .guide { stroke:#eff7fa; }
+  #cost-chart .pin { stroke-dasharray:4 5; opacity:.65; }
+  .legend { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.81rem; margin:.25rem 0 .75rem; }
+  .legend span::before { content:""; display:inline-block; width:.78rem; height:.16rem; margin:0 .35rem .2rem 0; background:currentColor; }
+  .legend .nas::before { width:.85rem; background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 6px); }
+  .events { display:grid; gap:.33rem; padding:.8rem 0; border-block:1px solid var(--edge); font-size:.92rem; }
+  .chart-readout { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.2rem .6rem; font:.78rem/1.45 var(--mono); }
+  .verdict { margin:.7rem 0 .2rem; font-weight:750; }
+  .stress,.method { margin-top:1rem; }
+  .stress summary,.method summary { cursor:pointer; font-weight:750; }
+  .sliders { display:grid; grid-template-columns:1fr 1fr; gap:1rem 2rem; margin-top:1rem; }
+  .sliders output { float:right; color:var(--mint); margin-left:.35rem; }
+  .scale { display:flex; gap:.35rem; justify-content:space-between; color:var(--muted); font:.72rem/1.35 var(--mono); }
+  .method p { font-size:.92rem; max-width:85ch; margin-top:.7rem; }
+  .export { margin-top:1rem; background:var(--mint); border-color:var(--mint); color:#10231d; font-weight:750; }
+  .export:hover:not(:disabled) { background:#adf4d8; }
+  [hidden] { display:none !important; }
+  @media (max-width:760px) { .layout { grid-template-columns:1fr; } .controls { grid-template-columns:1fr 1fr; } .controls h2,.controls > p { grid-column:1/-1; } }
+  @media (max-width:470px) { .sliders { grid-template-columns:1fr; } .controls { gap:.8rem .6rem; } .wrap { width:calc(100% - 20px); } .stats { gap:.3rem; } .stats > div { padding-left:.4rem; } }
+
+    .lab-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem; font-size: .82rem; font-weight: 600; }
+    .lab-nav a { display: inline-flex; align-items: center; min-height: 44px; color: #bbc4c8; text-decoration: none; }
+    .lab-nav a:first-child { color: #91dcbd; margin-right: auto; }
+    .lab-nav a:hover { color: #f4f2ed; text-decoration: underline; text-underline-offset: 4px; }
+    @media (max-width: 380px) { .lab-nav { gap: 0 .6rem; font-size: .76rem; } }
+    @media print { .lab-nav { display:none; } }
+  /* Episode workspace. Bundled inline so a saved tool works without the hub. */
+@media screen {
+  :root {
+    --lab-paper:#f5f5f0; --lab-muted:#b3bdbd; --lab-green:#94efc0;
+    --lab-line:#343c3d; --lab-panel:#1b2122; --lab-ink:#121617;
+    --lab-ease:cubic-bezier(.22,1,.36,1);
+    --green:var(--lab-green); --mint:var(--lab-green); --muted:var(--lab-muted);
+    --panel:var(--lab-panel); --line:var(--lab-line); --edge:var(--lab-line);
+    --bg:var(--lab-ink); --base:var(--lab-ink);
+    font-size:16px;
+    accent-color:var(--lab-green);
+  }
+  body {background:var(--lab-ink);color:var(--lab-paper);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+  ::selection {background:var(--lab-green);color:#101916}
+  body .lab-nav,body main,body footer.wrap,body .lab-head {
+    width:min(91%,1300px);margin-inline:auto;max-width:none;padding-inline:0;
+  }
+  body .lab-nav {min-height:70px;border-bottom:1px solid var(--lab-line);gap:20px}
+  .lab-nav a:first-child {color:var(--lab-paper);letter-spacing:-.035em;gap:9px;font-size:1.22rem;font-weight:740}
+  .lab-nav a:first-child svg {width:33px;height:28px;fill:var(--lab-green)}
+  .lab-nav a:hover {color:var(--lab-green);text-decoration:none}
+  .lab-nav a {font-size:.9rem;font-weight:530}
+  .lab-nav .issue {font:500 .75rem ui-monospace,Menlo,monospace;color:var(--lab-muted);letter-spacing:.03em;border-left:1px solid #4e5655;padding-left:14px;margin-left:5px}
+  body .lab-head {display:flex;align-items:center;justify-content:space-between;gap:14px 30px;padding-block:30px 25px;position:static;background:none;border:0;min-height:0}
+  .lab-head .lab-copy {min-width:0;flex:1}
+  body .lab-head h1 {font-size:clamp(2rem,3.85vw,3.8rem);letter-spacing:-.04em;line-height:1.08;max-width:none;text-wrap:balance;font-weight:710;margin:0;color:var(--lab-paper)}
+  .lab-head h1 em {color:var(--lab-green);font:italic 1.03em/1 Georgia,serif;letter-spacing:-.04em}
+  .lab-head .lab-deck {font-size:1rem;color:var(--lab-muted);line-height:1.5;max-width:65ch;margin:10px 0 0}
+  .lab-side {flex:0 1 auto;min-width:0;max-width:40%;text-align:right}
+  .lab-head .lab-side :is(.monitor,.meter,.privacy,.traffic,.network,#network-totals) {
+    color:var(--lab-green);background:none;padding:0;border:none;font:500 .8rem/1.65 ui-monospace,Menlo,monospace;
+    letter-spacing:0;margin:0;white-space:normal;overflow-wrap:anywhere;max-width:100%;
+  }
+  .lab-head .lab-side :is(.alert,.error,.blocked,.warn) {color:#ff9c91}
+  .lab-head .lab-side .monitor-top,.lab-side #network-assets,.lab-side .monitor>small:not([id]) {display:none}
+  .lab-head .lab-side .alert #network-totals {color:inherit}
+  .lab-side .lab-help {margin:7px 0 0;padding:0;border:none;background:none;display:block}
+  .lab-help summary {cursor:pointer;display:inline-flex;align-items:center;gap:9px;color:var(--lab-paper);font-size:.91rem;min-height:38px;list-style:none;font-weight:560}
+  .lab-help summary::-webkit-details-marker {display:none}
+  .lab-help summary::after {content:"";width:7px;height:7px;transform:rotate(45deg);border:solid var(--lab-green);border-width:0 1.6px 1.6px 0;margin:0 4px 4px}
+  .lab-help[open] summary::after {transform:rotate(225deg);margin-block:5px 0}
+  .lab-help ol {margin:4px 0 0;padding:0 0 0 1.4rem;max-width:39ch;font-size:.91rem;line-height:1.5;text-align:left;color:var(--lab-muted)}
+  .lab-help li::marker {color:var(--lab-green)}
+  body main {padding-block:0 48px}
+  main :is(.panel,.section,.controls,.chart,.metric,.result-card,.proof,.results-card) {border-radius:14px}
+  main :is(.panel,.section) {background:var(--lab-panel);border-color:var(--lab-line);padding:clamp(16px,1.65vw,26px)}
+  main h2,main .panel-title {font-size:clamp(1.18rem,1.58vw,1.46rem);line-height:1.25;letter-spacing:-.025em;font-weight:650}
+  main :is(input[type=number],input[type=text],select,textarea) {border-radius:8px;border-color:#445051;background:#111617;color:var(--lab-paper);caret-color:var(--lab-green)}
+  main :is(input[type=number],input[type=text],select) {min-height:42px}
+  main :is(input,textarea,select):focus {border-color:var(--lab-green)}
+  body :focus-visible {outline:2px solid var(--lab-green);outline-offset:3px}
+  main input[type=range] {cursor:ew-resize;accent-color:var(--lab-green)}
+  main button {border-radius:8px}
+  main button.primary {border-color:transparent;background:var(--lab-green);color:#10241a;font-weight:670}
+  main button.primary:enabled:hover {color:#101916;background:#baf7d6}
+  main button:disabled {cursor:not-allowed}
+  main :is(output,.numeric,td) {font-variant-numeric:tabular-nums}
+  main :is(.panel,.section):focus-within {border-color:#557969}
+  @media (max-width:940px) {
+    body .lab-head {display:block;padding-block:22px 15px}
+    .lab-side {text-align:left;max-width:none;margin-top:10px}
+    .lab-side .lab-help {margin:0}
+    .lab-help ol {max-width:none}
+    .lab-head .lab-side :is(.monitor,.meter,.privacy,.traffic,.network,#network-totals) {font-size:.75rem;text-align:left}
+  }
+  @media (max-width:640px) {
+    body .lab-nav {gap:12px;min-height:58px}
+    .lab-nav a:first-child {font-size:1rem;gap:6px}
+    .lab-nav a:first-child svg {width:25px}
+    .lab-nav a {font-size:.81rem}
+    .lab-nav .issue,.lab-nav .handle {display:none}
+    .lab-head .lab-deck {font-size:.94rem;margin-top:8px}
+    main :is(input[type=number],input[type=text],select,textarea) {font-size:16px}
+    main :is(.panel,.section) {padding:14px}
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    main button,.lab-nav a,.lab-help summary::after {transition:color .14s,background-color .15s,border-color .15s,transform .16s var(--lab-ease)}
+    main button:enabled:active {transform:scale(.965)}
+    main :is(.panel,.section) {transition:border-color .18s}
+    .lab-help[open] ol {animation:lab-in .22s var(--lab-ease)}
+    @keyframes lab-in {from {opacity:.55;transform:translateY(-5px)}}
+  }
+}
+@media print { .lab-help {display:none} }
+@media screen {
+  body main,body main.wrap,body .lab-head,body footer.wrap {width:min(91%,1300px);padding-inline:0;max-width:none}
+  body main,body main.wrap {padding-top:0}
+  body main > :first-child:not(.column) {margin-top:0}
+  body .lab-head > div {display:block;margin:0;padding:0;max-width:none}
+  body .lab-head .lab-side {max-width:40%}
+  .lab-head .lab-side :is(#network-online,#network-assets) {font-size:.75rem}
+  .lab-side .lab-help[open] {color:var(--lab-muted)}
+  main label:has(>select) {min-width:0;grid-template-columns:minmax(0,1fr)}
+  main select {min-width:0;width:100%;max-width:100%}
+  main .tab-list button {border-radius:0}
+  main .tab-list button:hover {color:var(--lab-green)}
+  main :is(.drop,.drop-zone,.file-button):focus-within {border-color:var(--lab-green)}
+  main .file-button:focus-within {outline:2px solid var(--lab-green);outline-offset:4px}
+  main .drop,main .migrator .drop-zone {padding:26px 12px;border-radius:12px;background:#131a19}
+  main .drop.dragging,main .migrator .drop-zone.dragging {background:#223e32;border-color:var(--lab-green)}
+  main .samples button[aria-pressed=true] {background:#213e32;border-color:var(--lab-green)}
+  main .samples button:hover {border-color:var(--lab-green)}
+  main :is(.metric,.controls,.chart) {font-variant-numeric:tabular-nums}
+  @media (max-width:940px) {
+    body .lab-head .lab-side {max-width:100%;margin-top:10px}
+    body .lab-head h1 {overflow-wrap:anywhere}
+  }
+  @media(max-width:480px) {
+    main .migrator,main .audit-grid {grid-template-columns:minmax(0,1fr)}
+    main .tab-list {gap:4px}
+    main .tab-list button {flex:1;font-size:.85rem}
+    main .fields:has(#renewal) {grid-template-columns:1fr}
+  }
+}
+.lab-help .lab-network {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--lab-line);padding-top:12px;margin:16px 0 4px}
+.lab-help .lab-network h2 {font-size:.88rem;margin:0;letter-spacing:0}
+.lab-help #network-assets {display:block;overflow-wrap:anywhere}
+.lab-help>small {font-size:.79rem}
+  
+  /* Episode-specific workspace */
+  @media screen {
+    :root { --lab-green:#9bc4ff; --lab-ink:#0e1521; --lab-panel:#161f2c }
+    body .lab-nav a:first-child svg {fill:var(--lab-green)}
+    .lab-head h1 em {color:var(--lab-green)}
+    
+    :root {--lab-line:#2a415c;--mint:#79e4b9}
+    main .chart {background:#111c2c}
+    main .chart figure {padding:12px 0;border-block:1px solid var(--lab-line)}
+    .stats dd,.chart-readout {font-family:ui-monospace,Menlo,monospace;letter-spacing:-.04em}
+    .billing-rail,.billing-ticks {display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:space-between}
+    .billing-ticks button {font:600 .82rem ui-monospace,Menlo,monospace;min-width:45px;min-height:40px;color:#adceff;background:#203450;border:1px solid #345072}
+    .billing-ticks button:hover,.billing-ticks button:focus-visible {color:#101925;background:#adceff}
+    #cost-chart {cursor:crosshair}
+    .chart-readout {background:#0c1625;padding:12px;border-radius:6px;flex-wrap:wrap}
+    .chart-readout span {white-space:normal}
+    @media(min-width:1050px){main .controls {position:sticky;top:12px;align-self:start}}
+
+  }
+</style>
+</head>
+<body>
+  <nav class="wrap lab-nav" aria-label="Zero Myth Lab">
+    <a href="https://yoxm.github.io/#ep04" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M7 2h36l-4 8-23 16h22l-4 8H0l4-8 23-16H3zM24 22l19-13-6 13z"/></svg>Zero Myth Lab<span class="issue">EP 04</span></a>
+    <a href="https://www.youtube.com/@ZeroMythLabs" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+    <a href="https://x.com/yooeyou" target="_blank" rel="noopener noreferrer">X<span class="handle">&nbsp;@yooeyou</span> ↗</a>
+  </nav>
+
+<header class="lab-head">
+    <div class="lab-copy">
+      <h1>Cloud vs. <em>home NAS</em></h1>
+      <p class="lab-deck">Compare ten years of cloud bills with the cost of running storage at home.</p>
+    </div>
+    <div class="lab-side">
+      <div class="monitor">
+      <span id="network" role="status">Outbound requests: 0 · Bytes uploaded: 0 B</span>
+      <span id="network-detail"></span>
+    </div>
+      <details class="lab-help">
+        <summary>How to use</summary>
+        <ol><li>Enter your current library size and annual growth.</li><li>Set your cloud plan and electricity price.</li><li>Check when the two cost curves cross.</li></ol>
+      </details>
+    </div>
+  </header>
+  <main class="wrap">
+  <div class="layout">
+    <section class="panel controls" aria-labelledby="inputs-title">
+      <h2 id="inputs-title">Your storage</h2>
+      <div>
+        <label for="storage">Current library (GB)</label>
+        <input id="storage" type="number" inputmode="decimal" min="0" max="100000" step="any" value="1200" required>
+      </div>
+      <div>
+        <label for="growth">Annual growth (%)</label>
+        <input id="growth" type="number" inputmode="decimal" min="0" max="100" step="any" value="15" required>
+        <div class="chips" aria-label="Growth presets">
+          <button type="button" data-input="growth" data-value="0">Flat 0%</button>
+          <button type="button" data-input="growth" data-value="15">15%</button>
+          <button type="button" data-input="growth" data-value="25">25%</button>
+        </div>
+      </div>
+      <div>
+        <label for="provider">Cloud provider</label>
+        <select id="provider">
+          <option value="apple_icloud_plus">Apple iCloud+</option><option value="google_one">Google One</option><option value="dropbox">Dropbox</option>
+        </select>
+      </div>
+      <div>
+        <label for="rate">Electricity ($/kWh)</label>
+        <input id="rate" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.17" required>
+        <div class="chips" aria-label="Electricity rate presets">
+          <button type="button" title="Low-cost benchmark" data-input="rate" data-value="0.12">$0.12 Low</button>
+          <button type="button" title="U.S. baseline" data-input="rate" data-value="0.17">$0.17 U.S.</button>
+          <button type="button" title="California high-rate utility benchmark" data-input="rate" data-value="0.38">$0.38 CA</button>
+        </div>
+      </div>
+      <p class="muted">$480 upfront · 2-bay mirror · 4 TB usable</p>
+    </section>
+    <section class="panel chart" aria-labelledby="results-title">
+      <h2 id="results-title">Ten-year cost</h2>
+      <p id="input-error" class="warning" role="status" hidden>Enter 0–100,000 GB, 0–100% growth, and $0–$2/kWh.</p>
+      <div id="results">
+        <dl class="stats" aria-live="polite">
+          <div><dt id="cloud-label">iCloud+</dt><dd class="cloud" id="cloud-cost"></dd></div>
+          <div><dt>NAS All-In</dt><dd class="nas" id="nas-cost"></dd></div>
+          <div><dt id="savings-label">NAS savings</dt><dd id="savings"></dd></div>
+        </dl>
+        <figure>
+          <svg id="cost-chart" viewBox="0 0 650 280" role="img" aria-labelledby="chart-title chart-description">
+            <title id="chart-title">120-month cumulative spending in U.S. dollars</title>
+            <desc id="chart-description"></desc>
+            <g id="grid"></g>
+            <path id="cloud-path" fill="none" stroke="#ff8985" stroke-width="3.6" stroke-linejoin="round"></path>
+            <path id="nas-path" fill="none" stroke="#79e4b9" stroke-width="3.4" stroke-dasharray="7 3" stroke-linejoin="round"></path>
+            <g id="pins"></g>
+            <line id="cursor" class="guide pin" y1="20" y2="241" visibility="hidden"></line>
+          </svg>
+          <figcaption class="legend"><span class="cloud" id="cloud-key">iCloud+</span><span class="nas">Home NAS</span></figcaption>
+        </figure>
+        <div class="billing-rail"><label for="month">Inspect a billing month</label>
+          <div class="billing-ticks" aria-label="Jump to year"><button type="button" data-month="12">1Y</button><button type="button" data-month="36">3Y</button><button type="button" data-month="60">5Y</button><button type="button" data-month="120">10Y</button></div></div>
+        <input id="month" type="range" min="0" max="120" value="49">
+        <div class="chart-readout">
+          <output id="month-detail" for="month"></output>
+          <span><span class="cloud" id="cursor-cloud"></span> / <span class="nas" id="cursor-nas"></span></span>
+        </div>
+        <div class="events" aria-live="polite">
+          <p id="cliff"></p><p id="cross"></p>
+        </div>
+        <p id="verdict" class="verdict"></p>
+        <p id="capacity" class="warning" hidden></p>
+      </div>
+      <button type="button" id="export" class="export">Export Local Audit JSON</button>
+    </section>
+  </div>
+  <details class="panel stress" open>
+    <summary>Stress-test NAS costs</summary>
+    <div class="sliders">
+      <div>
+        <label for="watts">24/7 Power Draw <output id="watts-value" for="watts"></output></label>
+        <input id="watts" type="range" min="6" max="35" value="14">
+        <div class="scale"><span>6 W hibernation</span><span>35 W heavy use</span></div>
+        <p class="muted" id="energy"></p>
+      </div>
+      <div>
+        <label for="reserve">Drive Failure &amp; Off-Site 3-2-1 Backup Reserve</label>
+        <input id="reserve" type="range" min="0" max="2" step="1" value="0" aria-describedby="reserve-value">
+        <div class="scale"><span>Statistical</span><span>Drive swap</span><span>Swap + off-site</span></div>
+        <output class="muted" id="reserve-value" for="reserve"></output>
+      </div>
+    </div>
+  </details>
+  <details class="panel method">
+    <summary>How the model works</summary>
+    <p>The library grows monthly at the selected annual rate. Month 1 bills today’s library, using decimal capacities (1 TB = 1,000 GB). Cloud pricing uses the episode’s U.S. monthly snapshot. Taxes, inflation and future price changes are excluded.</p>
+    <p>The $480 mirror upgrades to 8 TB for $310 when usage passes 4 TB. Extra hardware above 8 TB needs a separate quote. The statistical drive reserve is 1.4% per drive per year on two $95 drives. The $95 stress case replaces that statistical reserve and budgets a failure immediately. The $170 case also budgets $75 toward off-site storage. Size and test the off-site copy separately.</p>
+    <p>The Dropbox comparison assumes a $36/month team budget above 3 TB. The pricing snapshot lists $18 per seat per month, or $54/month for a typical three-seat minimum. Check your seat and storage quote. Google One costs past 10 TB use the last modeled price as a floor. Unpriced capacity and proxy pricing are marked on the result and in the export.</p>
+    <p>Inputs stay in memory. The download contains the assumptions and every monthly row. The request monitor covers activity after this page loads.</p>
+  </details>
+</main>
+<script id="model">
+"use strict";
+
+const MONTHS = 120;
+const INITIAL_USD = 480;
+const SWAP_USD = 310;
+const DRIVE_RESERVE_YEARLY = 2 * 95 * 0.014;
+const BASELINE = Object.freeze({ startGB:1200, growthPct:15, provider:"apple_icloud_plus", rate:0.17, watts:14, reserve:0 });
+const PROVIDERS = {
+  apple_icloud_plus: { name:"iCloud+", tiers:[[5,0],[50,99],[200,299],[2000,999],[6000,2999],[12000,5999]] },
+  google_one: { name:"Google One", tiers:[[15,0],[100,199],[200,299],[2000,999],[5000,2499],[10000,4999]] },
+  dropbox: { name:"Dropbox", tiers:[[2,0],[2000,1199],[3000,1999],[5000,3600]], proxyAfter:3000 }
+};
+const RESERVES = ["1.4% expected failures · $2.66/yr", "$95 upfront · one replacement", "$170 upfront · replacement + off-site budget"];
+
+function toCents(usd) { return Math.round(usd * 100); }
+
+function simulate(options = {}) {
+  const inputs = { ...BASELINE, ...options };
+  const { startGB, growthPct, provider, rate, watts, reserve } = inputs;
+  const { name, tiers, proxyAfter } = PROVIDERS[provider];
+  const kWhYear = watts * 8760 / 1000;
+  const powerMonth = kWhYear * rate / 12;
+  const runningReserve = reserve === 0 ? DRIVE_RESERVE_YEARLY / 12 : 0;
+  const fixedReserve = [0,95,170][reserve];
+  let cloudCents = 0;
+  const rows = [{ month:0, gb:startGB, cloudCents:0, nasCents:toCents(INITIAL_USD + fixedReserve) }];
+  const tierChanges = [];
+  for (let month = 1; month <= MONTHS; month++) {
+    const gb = startGB * (1 + growthPct / 100) ** ((month - 1) / 12);
+    const activeTier = tiers.find(([limit]) => gb <= limit) ?? tiers.at(-1);
+    const [tierGB, tierCents] = activeTier;
+    const swap = gb > 4000;
+    const previous = rows.at(-1);
+    cloudCents += tierCents;
+    const nasCents = toCents(INITIAL_USD + fixedReserve + (swap ? SWAP_USD : 0) + month * (powerMonth + runningReserve));
+    const row = { month, gb, tierGB, tierCents, cloudCents, nasCents, nasCapacityGB:swap ? 8000 : 4000,
+      cloudCapacityGap:gb > tiers.at(-1)[0], nasCapacityGap:gb > 8000, cloudProxy:gb > (proxyAfter ?? Infinity) };
+    if (month > 1 && tierCents !== previous.tierCents) {
+      tierChanges.push({ month, fromGB:previous.tierGB, toGB:tierGB, fromCents:previous.tierCents, toCents:tierCents });
+    }
+    rows.push(row);
+  }
+  const first = (predicate) => rows.find(row => row.month > 0 && predicate(row))?.month ?? null;
+  const cross = first(row => row.cloudCents >= row.nasCents);
+  // A later drive purchase can briefly put cloud back in front.
+  const lastCloudLead = rows.findLast(row => row.cloudCents < row.nasCents);
+  const sustainedCross = lastCloudLead.month < MONTHS ? lastCloudLead.month + 1 : null;
+  const last = rows.at(-1);
+  return {
+    inputs, providerName:name, rows, kWhYear, powerMonth, runningReserve, fixedReserve, tierChanges, cross, sustainedCross,
+    cliff:tierChanges.find(change => change.fromGB === 2000) ?? tierChanges[0] ?? null,
+    swapMonth:first(row => row.nasCapacityGB === 8000),
+    cloudCapacityGapMonth:first(row => row.cloudCapacityGap), nasCapacityGapMonth:first(row => row.nasCapacityGap),
+    cloudProxyMonth:first(row => row.cloudProxy),
+    totals:{ cloudCents:last.cloudCents, nasCents:last.nasCents, savingsCents:last.cloudCents - last.nasCents }
+  };
+}
+</script>
+<script id="interface">
+"use strict";
+
+const byId = (id) => document.getElementById(id);
+const money = new Intl.NumberFormat("en-US", { style:"currency", currency:"USD" });
+const integer = new Intl.NumberFormat("en-US", { maximumFractionDigits:0 });
+const usd = (cents) => money.format(cents / 100);
+const capacityLabel = (gb) => gb >= 1000 ? (gb / 1000) + " TB" : gb + " GB";
+const numericInput = ["storage","growth","rate"];
+const chart = byId("cost-chart");
+const chartBounds = { left:65, right:632, top:20, bottom:241 };
+const x = (month) => chartBounds.left + (chartBounds.right - chartBounds.left) * month / MONTHS;
+let active;
+let blocked = 0;
+
+function updateNetwork() {
+  const browserRequests = (window.performance?.getEntriesByType("resource") ?? [])
+    .filter(entry => {
+      const protocol = new URL(entry.name).protocol;
+      return protocol === "http:" || protocol === "https:";
+    }).length;
+  byId("network").textContent = "Outbound requests: " + browserRequests + " · Bytes uploaded: 0 B";
+  const notes = [];
+  if (!navigator.onLine) notes.push("Offline");
+  if (blocked) notes.push(blocked + " blocked");
+  byId("network-detail").textContent = notes.length ? " · " + notes.join(" · ") : "";
+}
+window.addEventListener("online", updateNetwork);
+window.addEventListener("offline", updateNetwork);
+document.addEventListener("securitypolicyviolation", () => { blocked++; updateNetwork(); });
+if (window.PerformanceObserver?.supportedEntryTypes?.includes("resource")) {
+  new window.PerformanceObserver(updateNetwork).observe({ type:"resource", buffered:true });
+}
+updateNetwork();
+
+function addSVG(parent, tag, attrs, value) {
+  const element = document.createElementNS(chart.namespaceURI, tag);
+  for (const [key, item] of Object.entries(attrs)) element.setAttribute(key, item);
+  if (value !== undefined) element.textContent = value;
+  parent.append(element);
+}
+
+function drawChart(audit) {
+  const { left, right, top, bottom } = chartBounds;
+  const peak = Math.max(audit.totals.cloudCents, audit.totals.nasCents) / 100;
+  const scale = 10 ** Math.floor(Math.log10(peak / 4));
+  const tick = [1,2,2.5,5,10].map(n => n * scale).find(value => value >= peak / 4);
+  const y = (cents) => bottom - (bottom - top) * cents / (tick * 400);
+  const grid = byId("grid");
+  grid.replaceChildren();
+  for (let i = 0; i <= 4; i++) {
+    const gridY = y(tick * i * 100);
+    addSVG(grid,"line",{ x1:left,x2:right,y1:gridY,y2:gridY,class:"axis" });
+    addSVG(grid,"text",{ x:left-7,y:gridY+4,"text-anchor":"end" },"$" + integer.format(tick * i));
+  }
+  for (let month = 0; month <= MONTHS; month += 24) {
+    addSVG(grid,"text",{ x:x(month),y:bottom+22,"text-anchor":"middle" },month);
+  }
+  addSVG(grid,"text",{ x:(left+right)/2,y:bottom+38,"text-anchor":"middle" },"Billing month");
+  for (const [id, key] of [["cloud-path","cloudCents"],["nas-path","nasCents"]]) {
+    const points = audit.rows.map(row => [x(row.month), y(row[key])]);
+    const tail = points.slice(1).map(([px,py],i) =>
+      key === "nasCents" && audit.rows[i+1].month === audit.swapMonth ? " H " + px + " V " + py : " L " + px + " " + py
+    ).join("");
+    byId(id).setAttribute("d","M " + points[0].join(" ") + tail);
+  }
+  const pins = byId("pins");
+  pins.replaceChildren();
+  for (const [month, kind, color] of [[audit.cliff?.month,"cliff","#ff8985"],[audit.cross,"break","#79e4b9"]]) {
+    if (!month) continue;
+    const px = x(month);
+    addSVG(pins,"line",{x1:px,x2:px,y1:top,y2:bottom,class:kind+"-pin pin"});
+    addSVG(pins,"circle",{cx:px,cy:y(audit.rows[month].cloudCents),r:5,fill:color,stroke:"#10161b","stroke-width":2});
+  }
+}
+
+function inspectMonth() {
+  if (!active) return;
+  const row = active.rows[byId("month").valueAsNumber];
+  byId("month-detail").value = "Month " + row.month + " · " + integer.format(row.gb) + " GB";
+  byId("cursor-cloud").textContent = usd(row.cloudCents);
+  byId("cursor-nas").textContent = usd(row.nasCents);
+  const guide = byId("cursor");
+  guide.setAttribute("x1",x(row.month));
+  guide.setAttribute("x2",x(row.month));
+  guide.setAttribute("visibility","visible");
+}
+
+function update() {
+  for (const button of document.querySelectorAll("[data-input]")) {
+    button.setAttribute("aria-pressed", byId(button.dataset.input).valueAsNumber === Number(button.dataset.value));
+  }
+  const watts = byId("watts").valueAsNumber;
+  const reserve = byId("reserve").valueAsNumber;
+  byId("watts-value").value = watts + " W";
+  byId("reserve-value").value = RESERVES[reserve];
+  byId("reserve").setAttribute("aria-valuetext",RESERVES[reserve]);
+  const valid = numericInput.every(id => byId(id).validity.valid);
+  byId("input-error").hidden = valid;
+  byId("results").hidden = !valid;
+  byId("export").disabled = !valid;
+  byId("energy").textContent = "";
+  active = null;
+  if (!valid) return;
+  const audit = simulate({ startGB:byId("storage").valueAsNumber, growthPct:byId("growth").valueAsNumber,
+    provider:byId("provider").value, rate:byId("rate").valueAsNumber, watts, reserve });
+  active = audit;
+  const { providerName, totals, cliff, cross, sustainedCross, swapMonth, cloudCapacityGapMonth, nasCapacityGapMonth, cloudProxyMonth } = audit;
+  byId("cloud-label").textContent = byId("cloud-key").textContent = providerName;
+  byId("cloud-cost").textContent = usd(totals.cloudCents);
+  byId("nas-cost").textContent = usd(totals.nasCents);
+  byId("savings-label").textContent = totals.savingsCents >= 0 ? "NAS savings" : "Cloud savings";
+  byId("savings").textContent = usd(Math.abs(totals.savingsCents));
+  byId("cliff").textContent = cliff
+    ? "Tier cliff · Month " + cliff.month + " · Crosses " + capacityLabel(cliff.fromGB) + " · " + usd(cliff.fromCents) + " → " + usd(cliff.toCents) + "/mo"
+    : "Tier cliff · No price jump within 120 months";
+  byId("cross").textContent = cross === null ? "Break-even · Beyond 120 months"
+    : "Break-even · Month " + cross + " (" + (cross / 12).toFixed(1) + " years)" +
+      (sustainedCross !== cross ? " · Sustained: " + (sustainedCross === null ? "beyond year 10" : "month " + sustainedCross) : "");
+  byId("verdict").textContent = nasCapacityGapMonth || cloudCapacityGapMonth || cloudProxyMonth
+    ? "Check capacity and quotes before switching"
+    : cross === null || sustainedCross === null || sustainedCross > 72 ? "Stick with cloud storage" : "Home NAS costs less over ten years";
+  const notes = [];
+  if (swapMonth) notes.push("Month " + swapMonth + ": $310 upgrade to 8 TB.");
+  if (nasCapacityGapMonth) notes.push("Month " + nasCapacityGapMonth + ": NAS exceeds 8 TB. Additional hardware is unpriced.");
+  if (cloudCapacityGapMonth) notes.push("Month " + cloudCapacityGapMonth + ": cloud exceeds the modeled capacity. The last price is a floor.");
+  if (cloudProxyMonth) notes.push("Month " + cloudProxyMonth + ": the model assumes a $36/month Dropbox team budget. Three seats at the snapshot rate cost $54/month.");
+  byId("capacity").hidden = !notes.length;
+  byId("capacity").textContent = notes.join(" ");
+  byId("energy").textContent = audit.kWhYear.toFixed(2) + " kWh/year · " + money.format(12 * audit.powerMonth) + "/year";
+  byId("chart-description").textContent = providerName + " ends at " + usd(totals.cloudCents) +
+    " and NAS ends at " + usd(totals.nasCents) + ". " + byId("cross").textContent;
+  drawChart(audit);
+  inspectMonth();
+}
+
+for (const id of [...numericInput,"provider","watts","reserve"]) byId(id).addEventListener("input",update);
+for (const button of document.querySelectorAll("[data-input]")) {
+  button.addEventListener("click", () => { byId(button.dataset.input).value = button.dataset.value; update(); });
+}
+byId("month").addEventListener("input",inspectMonth);
+for (const tick of document.querySelectorAll("[data-month]")) {
+  tick.addEventListener("click", () => {
+    byId("month").value = tick.dataset.month;
+    inspectMonth();
+  });
+}
+chart.addEventListener("pointermove", event => {
+  if (!active || event.pointerType !== "mouse") return;
+  const area = chart.getBoundingClientRect();
+  const viewX = (event.clientX - area.left) * 650 / area.width;
+  byId("month").value = Math.round(MONTHS * (viewX - chartBounds.left) / (chartBounds.right - chartBounds.left));
+  inspectMonth();
+});
+byId("export").addEventListener("click", () => {
+  if (!active) return;
+  const priceSnapshot = "2026-12-26";
+  const assumptions = { months:MONTHS, dollars:"USD", units:"decimal GB", upfrontUSD:INITIAL_USD, driveUpgradeUSD:SWAP_USD,
+    reserveOptions:RESERVES, tierTable:PROVIDERS[active.inputs.provider], chargesAfterCapacityGap:"lower bound" };
+  const file = new Blob([JSON.stringify({ schemaVersion:1, priceSnapshot, assumptions, ...active },null,2) + "\n"],
+    { type:"application/json" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "zero-myth-storage-audit.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+});
+update();
+</script>
+</body>
+</html>
